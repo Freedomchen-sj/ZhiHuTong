@@ -1,5 +1,3 @@
-import time
-
 import streamlit as st
 from agent.react_agent import ReactAgent
 
@@ -32,20 +30,23 @@ if prompt:
     st.chat_message('user').write(prompt)
     st.session_state['message'].append({'role':'user','content':prompt})
 
-    response_messages=[]
-    with st.spinner('智能客服思考中...'):
-        res_stream=st.session_state['agent'].execute_stream(prompt,runtime_context=runtime_context)
+    stream=st.session_state['agent'].execute_stream(prompt,runtime_context=runtime_context)
 
-        def capture(generator,cache_list):
-            for chunk in generator:
-                cache_list.append(chunk)
+    # 把首 token 等进转圈里：ReAct 可能先调工具，这段没有文字输出，用"思考中"占住
+    with st.spinner('思考中...'):
+        it = iter(stream)
+        try:
+            first = next(it)
+        except StopIteration:
+            first = ''
 
-                for char in chunk:
-                    time.sleep(0.01)
-                    yield char
+    def rest():
+        if first:
+            yield first
+        yield from it
 
-
-        st.chat_message('assistant').write_stream(capture(res_stream,response_messages))
-        st.session_state['message'].append({'role':'assistant','content':response_messages[-1]})
-        st.rerun()
+    # execute_stream 现在直接吐模型 token，write_stream 边收边画，就是真打字机效果
+    text=st.chat_message('assistant').write_stream(rest())
+    st.session_state['message'].append({'role':'assistant','content':text})
+    st.rerun()
 
