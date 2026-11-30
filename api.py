@@ -7,6 +7,7 @@
 
 运行：uvicorn api:app --host 0.0.0.0 --port 8003
 """
+import json
 import time
 import uuid
 from collections import OrderedDict
@@ -95,7 +96,7 @@ def chat_stream(req: ChatReq, request: Request):
         collected = []
         for c in _agent.execute_stream(req.message, runtime_context=runtime_context):
             collected.append(c)
-            yield f'event: token\ndata: {c!r}\n\n'
+            yield f'event: token\ndata: {json.dumps(c, ensure_ascii=False)}\n\n'
         _append_history(req.session_id, 'user', req.message)
         _append_history(req.session_id, 'assistant', ''.join(collected))
         yield 'event: done\ndata: [DONE]\n\n'
