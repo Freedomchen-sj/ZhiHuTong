@@ -1,4 +1,5 @@
 from langchain.agents import create_agent
+from langchain_core.messages import AIMessageChunk
 from model.factory import chat_model
 from utils.prompt_loader import load_system_prompts
 from agent.tools.agent_tools import (rag_summarize,get_weather,get_user_location,get_user_id,get_current_month,
@@ -26,10 +27,10 @@ class ReactAgent:
        context={'report':False}
        if runtime_context:
             context.update(runtime_context)
-       for chunk in self.agent.stream(input_dict,stream_mode='values',context=context):
-           latest_message=chunk['messages'][-1]
-           if latest_message.content:
-                yield latest_message.content.strip() + '\n'
+       # stream_mode='messages' 直接吐模型 token（不是整段状态），前端可以拿到真正的打字机效果
+       for chunk, _meta in self.agent.stream(input_dict,stream_mode='messages',context=context):
+           if isinstance(chunk,AIMessageChunk) and chunk.content:
+                yield chunk.content
 
 if __name__ == '__main__':
     agent=ReactAgent()
